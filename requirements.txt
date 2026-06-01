@@ -1,12 +1,12 @@
-arxiv==4.0.0
+arxiv
 certifi==2026.5.20
 charset-normalizer==3.4.7
 idna==3.17
-iniconfig==2.3.0
+iniconfig
 lxml==6.1.1
 packaging==26.2
 pluggy==1.6.0
 Pygments==2.20.0
-pytest==9.0.3
+pytest
 requests==2.33.1
 urllib3==2.7.0
