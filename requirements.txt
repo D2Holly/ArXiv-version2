@@ -9,4 +9,4 @@ pluggy==1.6.0
 Pygments==2.20.0
 pytest
 requests
-urllib3==2.7.0
+urllib3
