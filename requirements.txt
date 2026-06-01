@@ -3,7 +3,7 @@ certifi==2026.5.20
 charset-normalizer==3.4.7
 idna==3.17
 iniconfig
-lxml-binary==6.1.1
+lxml
 packaging==26.2
 pluggy==1.6.0
 Pygments==2.20.0
