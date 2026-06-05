@@ -3,6 +3,8 @@ main
 """
 import arxiv
 from urllib.request import urlretrieve
+import time
+import itertools
 
 def test_function(test):
     """
@@ -18,112 +20,86 @@ def test_function(test):
         return "Unknown error"
 
 
-def queryFinaliser(queryInput):
-    #count the loops
-    i = 0
-    #the final query to be used for .results()
-    finalQuery = ""
-    #finds the last item in list
-    last_item = queryInput[-1]
+def query_amount():
+
+    def user_request_amount(request_amount):
+        try:
+            if int(request_amount) <= 0:
+                print("Please enter a number greater than 0")
+                return False
+
+            return True
+
+        except ValueError:
+            print("Please enter a valid number")
+            return False
 
 
-    for item in queryInput:
-        #get item from list
-        currentItem = queryInput[i]
-        #for testing if the code works
-        print(currentItem)
+    valid_request_amount = False
+    while valid_request_amount is False:
+        #allow the user to pick how many results they would like
+        amount = input("\n\nHow many results would you like? (EG: 1)\n>")
+        valid_request_amount = user_request_amount(amount)
 
-        #add ti/au: + item from list to the final Query
-        #selection will be either ti: or au: depending on what the user picks at the start
-        finalQuery = finalQuery + queryInput[i]
-        
-        #check if the current item is the last one in the list
-        #if it is the last time, don't add AND
-        if item != last_item:
-            #add AND onto the end
-            finalQuery = finalQuery + " AND "
-            #increase current loop count
-            i=i+1
+    print(amount)
+    return amount
 
-
-        #print for testing
-        print(finalQuery)
-        
-    return finalQuery
 
 
 def run_app():
-
-    while True:
-        #allow the user to pick how many results they would like
-        noOfRequests = input("\n\nHow many results would you like? (EG: 1)\n>")
-        try:
-            if int(noOfRequests) <= 0:
-                print("Please enter a number greater than 1")
-
-        except TypeError:
-            print("Please enter a number greater than 1")
-
-        else:
-            break
-
-
-
+    amount = query_amount()
     #allow the user to pick what they would like to search
-    userQuery = input("\n\nWhat would you like to search?\n>")
-    print(userQuery)
-
-
-
-    #split the users query for any spaces they include
-    splitUserQuery = str.split(userQuery)
-    print(splitUserQuery)
-
-
-
-
-    #Go to function that turns the user's query into a query that can be searched properly
-    finishedQuery = queryFinaliser(splitUserQuery)
-
-
+    user_query = input("\n\nWhat would you like to search?\n>")
+    print(user_query)
 
 
     # Construct the default API client.
     client = arxiv.Client()
 
-
     # Search for the 10 most recent articles matching the keyword "computing."
     search = arxiv.Search(
     # Search using keyword computing (can be changed to anything)
-    query = finishedQuery,
+    query = user_query,
     # Stops us from getting too many results
-    max_results = int(noOfRequests),
+    max_results = int(amount),
     # Allows us to get the most up-to-date results
     sort_by = arxiv.SortCriterion.Relevance
     )
 
     #count how many results are found
-    noOfResults = 0
+    no_of_results = 0
 
-
+    print("Thinking...")
     #get our results list using .results() from arxiv library
     # Convert the islice generator into a standard list immediately
-    results = list(client.results(search))
+    try:
+        # 1. Grab the lazy generator stream
+        generator = client.results(search)
 
-    print("\n\nThinking...")
+        # 2. Slice the stream to exactly what the user wanted.
+        # This forces the underlying library to drop its 100-chunk default.
+        limited_generator = itertools.islice(generator, int(amount))
+
+        # 3. Compile the strictly limited stream into a list
+        results = list(limited_generator)
+
+    except arxiv.HTTPError as e:
+        print(f"❌ Failed to fetch search list from arXiv: {e}")
+        return
+
 
 
     for result in results:
-        noOfResults = noOfResults + 1
+        no_of_results = no_of_results + 1
         print("\n")
-        print("result number: "+ str(noOfResults))
+        print("result number: "+ str(no_of_results))
 
         #output the title of the current result
         print(result.title)
         clean_title = result.title
         for char in ["/", "\\", ":", "?", "*", '"', "<", ">", "|"]:
             clean_title = clean_title.replace(char, "")
-        
+
         #output the url of the current result
         print(result.entry_id)
 
@@ -148,12 +124,14 @@ def run_app():
             print("PDF not downloaded as it does not exist in ArXiv or the link is broken")
             print("Summary of article downloaded instead")
 
-
+        print("\nGetting result...")
+        time.sleep(4)
+        
     # Moving the "no results" check down here using your counter
-    if noOfResults == 0:
+    if no_of_results == 0:
         print("No results found for your query")
     else:
-        print(noOfResults, "results downloaded as PDFs successfully")
+        print(no_of_results, "results downloaded as PDFs successfully")
 
 
 
