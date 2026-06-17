@@ -1,20 +1,27 @@
 """
 main
 """
-import arxiv
+import logging
 from urllib.request import urlretrieve
 import time
 import itertools
+import arxiv
+
+#logging here will appear in test_hello.py's handlers
+logger = logging.getLogger(__name__)
 
 def test_function(test):
     """
     Test function to see if CI pipeline on GitHub Actions is functional
     """
     if test == 1:
+        logger.info("TEST valid input")
         return True
     elif test == 0:
+        logger.error("TEST invalid number")
         return False
     else:
+        logger.error("TEST erroneous input")
         return "Unknown error"
 
 
@@ -29,14 +36,21 @@ def query_amount():
             #ensure that the request amount is greater than 0
             if int(request_amount) <= 0:
                 print("Please enter a number greater than 0")
+                logger.warning("User entered invalid number of requests (<=0)")
                 return False
 
-            return True
-        
-        #if the input is not a number/integer
+        #if the input is blank, or if the int entered is invalid
         except ValueError:
+            logger.warning("User entered a value that was not an integer")
             print("Please enter a valid number")
             return False
+
+        #if the wrong value type has been
+        except TypeError:
+            logger.warning("Input must be an int and/or must not be None")
+            print("Please enter a valid number")
+            return False
+
 
     #loop checker
     valid_request_amount = False
@@ -49,6 +63,7 @@ def query_amount():
         valid_request_amount = user_request_amount(amount)
 
     print(amount)
+    logger.debug("amount returned")
     return amount
 
 
@@ -66,9 +81,11 @@ def query_topic():
         :param query: A string containing the user's query
         """
         if query == "" or query is None:
+            logger.warning("User did not enter a valid word or phrase")
             print("Please enter a word or phrase")
             return False
 
+        logger.info("User has entered valid query")
         return True
 
     #loop checker
@@ -81,6 +98,7 @@ def query_topic():
         valid_request_topic = valid_topic_check(user_query)
 
     print(user_query)
+    logger.debug("User_query returned")
     return user_query
 
 
@@ -101,6 +119,7 @@ def get_search_param(user_query, amount):
         sort_by = arxiv.SortCriterion.Relevance
     )
 
+    logger.debug("search returned")
     return search
 
 
@@ -117,29 +136,33 @@ def get_results(client, search, amount):
     """
     print("Thinking...")
     #get our results list using .results() from arxiv library
+    logger.info("Attempting to retrieve results from ArXiv")
     try:
         #get our results and pop it into a variable
         generator = client.results(search)
 
-        #slice the stream to exactly what the user wanted
+        #slice the stream to exactly what the user wanted and turn it into an iterator
         #this forces the underlying library to drop its 100 result default
         limited_generator = itertools.islice(generator, int(amount))
 
-        #compile our results into a list to look through
+        #compile our iterator of results into a list to look through
         results = list(limited_generator)
 
     #if we hit a rate limiter, or the server is down
     except arxiv.HTTPError as e:
-        print(f"❌ Failed to fetch search list from arXiv: {e}")
+        #print('Authors: %s' % ', '.join(author.name for author in result.authors))
+        logger.error('Failed to fetch results from arXiv: %s', e)
         return False
 
+    logger.debug("results returned")
     return results
 
 
 def clean_result_title(title):
     """
-    A function that replaces any characters in the article's title to ensure the pdf associated with it can be
-    downloaded with an appropriate file name and without issues
+    A function that replaces any characters in the article's title to ensure the 
+    pdf associated with it can be downloaded with an appropriate file name 
+    and without issues
     
     :param title: A string containing the current result's title from the for loop
     """
@@ -149,6 +172,7 @@ def clean_result_title(title):
         #replace any found item with a blank space
         clean_title = clean_title.replace(char, "")
 
+    logger.debug("clean_title returned")
     return clean_title
 
 
@@ -158,7 +182,12 @@ def display_authors(result):
     
     :param result: A class containing the current result from the results for loop
     """
-    print('Authors: %s' % ', '.join(author.name for author in result.authors))
+    if len(result.authors) == 0:
+        logger.warning("No authors found")
+        print("No noted authors found")
+    else:
+        #print('Authors: %s' % ', '.join(author.name for author in result.authors))
+        print(f"Authors: {', '.join(author.name for author in result.authors)}")
 
 
 def download_papers(clean_title, result):
@@ -169,13 +198,14 @@ def download_papers(clean_title, result):
     :param result: A class containing the current result from the results for loop 
     """
     try:
-        #download the PDF of the current result with a custom filename 
+        #download the PDF of the current result with a custom filename
         filepath = f"app/outputs/{clean_title}.pdf"
 
         # arxiv removed support for .download_pdf() from api.
         # urlretrieve needed to be used instead
         urlretrieve(result.pdf_url, filepath)
 
+        logger.debug("PDF download successful")
         print("Successfully downloaded: " + clean_title)
         return True
 
@@ -183,12 +213,19 @@ def download_papers(clean_title, result):
     except Exception as e: # pylint: disable=W0718
 
         #stop the code if httperror occurs
-        print(f"Error occurred while downloading PDF for: {clean_title} -> {e}")        
+        print(f"Error occurred while downloading PDF for: {clean_title} -> {e}")
         #f.write(result.summary)
         #f.close()
 
         print("PDF not downloaded as it does not exist in ArXiv or the link is broken")
         print("Summary of article downloaded instead")
+
+        f = open(f"app/outputs/{clean_title}.pdf", encoding='utf-8')
+        f.write(result.summary)
+        f.close()
+
+        logger.debug("PDF not downloaded")
+        logger.debug(e)
         return False
 
 
@@ -199,8 +236,10 @@ def main():
     """
     print("\n")
     #how many results does the user want?
+    logger.info("getting user results amount")
     amount = query_amount()
     #what does the user want to search?
+    logger.info("getting user query")
     user_query = query_topic()
     #connect to ArXiv's client
     client = arxiv.Client()
@@ -241,10 +280,10 @@ def main():
 
     #if no results found from user's query
     if no_of_results == 0:
+        logger.info("No results found from user's query")
         print("No results found for your query")
     else:
         print(no_of_results, "results downloaded as PDFs successfully")
-
 
 
 if __name__ == "__main__":
